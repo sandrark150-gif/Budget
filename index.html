@@ -81,5 +81,5 @@ function openTelegram(){let u=window.BUDGET_BOT_USERNAME;if(u)window.open("https
 async function syncTelegram(){try{let r=await fetch("/.netlify/functions/telegram-sync");if(!r.ok)throw Error("Could not fetch Telegram entries");let j=await r.json(),n=0,p=0;for(let t of j.transactions||[]){if(!data.telegramIds.includes(t.id)){data.transactions.push(t);data.telegramIds.push(t.id);n++}}for(let x of j.expectedExpenses||[]){if(!data.expectedIds.includes(x.id)){data.expectedExpenses.push(x);data.expectedIds.push(x.id);p++}}persist();$("syncStatus").textContent=`Synced ${n} transaction(s) and ${p} expected expense(s) from Telegram.`}catch(e){$("syncStatus").textContent=e.message}}
 render();
 </script>
-<script>window.BUDGET_BOT_USERNAME="@Shalluzbot";</script>
+<script>window.BUDGET_BOT_USERNAME="Shalluzbot";</script>
 </body></html>
