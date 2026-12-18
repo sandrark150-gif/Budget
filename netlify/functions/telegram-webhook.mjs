@@ -1,3 +1,4 @@
+import { savePin, isValidPin, issueUnlockCode } from './_auth.mjs';
 import { getStore } from "@netlify/blobs";
 const store=getStore("budget-analyzer");
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
@@ -8,6 +9,7 @@ const menu={keyboard:[
  [{text:"💳 Add Debt"},{text:"🏦 Fund Update"}],
  [{text:"🔁 Add Recurring"},{text:"🎯 Fund Target"}],
  [{text:"📚 View Records"},{text:"⚙️ Set Budget"}],
+ [{text:"🔐 Reset Website PIN"},{text:"🔓 Unlock Website"}],
  [{text:"❌ Cancel"},{text:"❓ Help"}]
 ],resize_keyboard:true,is_persistent:true};
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
@@ -26,8 +28,10 @@ export default async request=>{
   const api=async payload=>{const url=process.env.SHEETS_WEB_APP_URL,secret=process.env.SHEETS_API_SECRET;if(!url||!secret)throw Error("Google Sheets is not configured in Netlify");const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,secret})});const d=await r.json();if(!r.ok||d.ok===false)throw Error(d.error||"Google Sheets request failed");return d;};
   const key=`tg-state-${chat}`, state=await store.get(key,{type:"json"})||null;
   const begin=(step,extra={})=>store.setJSON(key,{step,...extra});
-  if(text==="/start"||text==="❓ Help"){await store.delete(key);await send("Welcome! Use the buttons to manage your finances. All records are stored in Google Sheets. For PDF reports, choose Export PDF and enter start and end dates as YYYY-MM-DD.");return json({ok:true});}
+  if(text==="/start"||text==="❓ Help"){await store.delete(key);await send("Welcome! Use the buttons to manage your finances. Use Reset Website PIN to set/change your six-digit PIN, or Unlock Website to generate a one-time unlock code. All records are stored in Google Sheets. For PDF reports, choose Export PDF and enter start and end dates as YYYY-MM-DD.");return json({ok:true});}
   if(text==="❌ Cancel"){await store.delete(key);await send("Cancelled.");return json({ok:true});}
+  if(text==="🔐 Reset Website PIN") { await begin("resetPin"); await send("Enter your new 6-digit website PIN as a message. Do not share it with anyone. This replaces the previous PIN; existing website sessions will be invalidated."); return json({ok:true}); }
+  if(text==="🔓 Unlock Website") { const code=await issueUnlockCode(); await send(`Your one-time website unlock code is: ${code}\nEnter it on the website using “Telegram unlock”. It expires in 5 minutes and can be used once. Keep it private.`); return json({ok:true}); }
   const flows={"➕ Add Expense":{step:"tx",type:"expense"},"💰 Add Income":{step:"tx",type:"income"},"🗓️ Expected Expense":{step:"expected"},"📄 Export PDF":{step:"pdf"},"💳 Add Debt":{step:"debt"},"🏦 Fund Update":{step:"fund"},"⚙️ Set Budget":{step:"budget"},"📅 Daily Limit":{step:"limit"},"🔁 Add Recurring":{step:"recurring"},"🎯 Fund Target":{step:"fundTarget"}};
   if(flows[text]){await begin(flows[text].step,flows[text]);const prompts={tx:"Enter: amount category optional note\nExample: 250 groceries lunch",expected:"Enter: amount category due-date(YYYY-MM-DD) optional note",pdf:"Enter report date range: YYYY-MM-DD YYYY-MM-DD",debt:"Enter: debt-name original-amount outstanding-balance interest-rate-percent EMI due-date(YYYY-MM-DD)",fund:"Enter: add/withdraw amount optional-note",budget:"Enter your monthly budget amount",limit:"Enter daily limit amount (0 = automatic calculation)",
 recurring:"Enter: name amount due-date(YYYY-MM-DD) frequency(monthly/weekly/yearly) reminder-days",
@@ -37,6 +41,7 @@ fundTarget:"Enter your emergency fund target amount"};await send(prompts[flows[t
    const lines=recent.map(x=>`${x.date} · ${x.type==="income"?"➕":"➖"} ${money(x.amount)} · ${x.category||"Other"}${x.note?" · "+x.note:""}`);
    await send(`📚 Stored records\nTransactions: ${(a.transactions||[]).length}\nExpected expenses: ${(a.expectedExpenses||[]).length}\nRecurring: ${(a.recurring||[]).length}\nDebts: ${(a.debts||[]).length}\nFund history: ${(a.fund?.history||[]).length}\nMonthly budget: ${money(a.settings?.monthlyBudget)}\n\nLatest transactions:\n${lines.join("\\n")||"No transactions yet."}`);return json({ok:true});}
   if(!state){await send("Choose an action using the menu buttons.");return json({ok:true});}
+  if(state.step==="resetPin") { if(!isValidPin(text)){await send("PIN must be exactly 6 digits. Enter a new 6-digit PIN.");return json({ok:true});} await savePin(text); await store.delete(key); await send("✅ Website PIN reset successfully. Existing website sessions have been invalidated. Use your new PIN on the Budget Analyzer website. For privacy, delete the PIN message from this Telegram chat."); return json({ok:true}); }
   let result;
   if(state.step==="tx"){
    const m=text.match(/^([0-9]+(?:\.[0-9]{1,2})?)\s+(\S+)(?:\s+([\s\S]+))?$/);if(!m){await send("Format: amount category optional note");return json({ok:true});}

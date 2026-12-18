@@ -155,3 +155,13 @@ After replacing the project, replace the Apps Script code with the included `goo
 - Debt: `name original outstanding rate-percent EMI YYYY-MM-DD`
 - Fund update: `add|withdraw amount optional note`
 - PDF export: `YYYY-MM-DD YYYY-MM-DD`
+
+## Website PIN login and Telegram recovery
+
+This build adds a six-digit website PIN gate. The PIN is set or changed from the authorized Telegram bot using **🔐 Reset Website PIN**. The PIN is stored server-side as a salted scrypt hash in Netlify Blobs; it is not stored in the website's local storage or source code. The website session token is kept in `sessionStorage`, expires after 8 hours, and can be ended with **Lock website**. Five incorrect PIN attempts from the same client IP trigger a 15-minute cooldown.
+
+To unlock without entering the PIN, choose **🔓 Unlock Website** in the authorized Telegram bot. The bot sends a one-time six-digit code that expires after 5 minutes; enter it using **Telegram unlock** on the website. The code can only be redeemed once. Resetting the PIN invalidates existing website sessions.
+
+The Netlify Sheets API now requires a valid website session token. No additional environment variables are required beyond the existing Telegram and Google Sheets variables. Deploy the updated site and Netlify functions together. On first use after deployment, open the bot and choose **Reset Website PIN** to create the initial PIN.
+
+Security note: this is an access-control gate for the web app and its Netlify Sheets API, not device-level encryption. Anyone with access to an already-unlocked device/browser profile may be able to inspect browser-rendered data. Protect the Google account and spreadsheet separately, and keep Telegram account access secure. The PIN is sent as a Telegram message during setup/reset; delete that message from the chat after the bot confirms the reset.
